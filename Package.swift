@@ -5,7 +5,7 @@ let package = Package(
     name: "fileicon",
     platforms: [.macOS(.v13)],
     dependencies: [
-        .package(url: "https://github.com/apple/swift-argument-parser", from: "1.5.0"),
+        .package(url: "https://github.com/apple/swift-argument-parser", "1.5.0"..<"1.7.0"),
     ],
     targets: [
         .executableTarget(

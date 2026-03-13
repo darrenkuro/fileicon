@@ -1,8 +1,15 @@
+// Core icon operations: set, get, rm, test.
+// The set command uses NSWorkspace — the same API Finder uses internally.
+// The get/rm/test commands work directly with extended attributes and resource forks.
+
 import AppKit
 import Foundation
 
 // MARK: - Set
 
+// NSWorkspace.setIcon creates a multi-resolution icon set (up to 512x512) from any
+// supported image format. The .excludeQuickDrawElementsIconCreationOption skips legacy
+// QuickDraw icon types that are unused on modern macOS.
 func setIcon(target: String, imageFile: String?) throws {
     try validateWritable(target)
 
@@ -113,6 +120,11 @@ func removeIcon(target: String) throws {
 
 // MARK: - Test
 
+// A custom icon requires two things to be in sync:
+//   1. The FinderInfo flag (com.apple.FinderInfo byte 8, bit 0x04)
+//   2. Actual icon data (resource fork or .VolumeIcon.icns)
+// If only one is present, the icon is in a broken state. Exit codes reflect this:
+//   0 = has icon, 1 = no icon, 2 = data but no flag, 3 = flag but no data
 func testIcon(target: String) -> Int32 {
     do {
         try validateReadable(target)

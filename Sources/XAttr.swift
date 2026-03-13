@@ -1,3 +1,8 @@
+// Extended attribute operations using the Darwin C API (getxattr/setxattr/removexattr).
+// macOS stores filesystem metadata in xattrs — the two relevant ones for custom icons are:
+//   - com.apple.FinderInfo: 32-byte struct with flags (byte 8 bit 0x04 = custom icon present)
+//   - com.apple.ResourceFork: the resource fork containing actual icon image data (icns format)
+
 import Darwin
 import Foundation
 
@@ -7,6 +12,9 @@ private let kFinderInfoSize = 32
 private let kCustomIconFlagOffset = 8
 private let kCustomIconFlagBit: UInt8 = 0x04
 
+// getxattr uses a two-call pattern: first call with nil buffer returns the size,
+// second call with allocated buffer reads the data.
+// XATTR_NOFOLLOW prevents following symlinks — we want the xattr on the symlink itself.
 func getXAttr(_ path: String, name: String) -> Data? {
     let size = getxattr(path, name, nil, 0, 0, XATTR_NOFOLLOW)
     guard size > 0 else { return nil }
@@ -78,8 +86,14 @@ func hasResourceForkIconData(_ path: String) -> Bool {
     return data.range(of: icnsMagic) != nil
 }
 
+// "icns" in ASCII — the magic bytes that mark the start of an Apple Icon Image (.icns) resource.
+// The icns format: [4-byte magic "icns"][4-byte big-endian total size][icon data...]
+// See: https://en.wikipedia.org/wiki/Apple_Icon_Image_format
 let icnsMagic = Data([0x69, 0x63, 0x6E, 0x73])
 
+// Extract the icns data from a file's resource fork.
+// Resource forks are accessed via the ..namedfork/rsrc virtual path — a macOS filesystem feature
+// that exposes the resource fork as a readable file stream.
 func extractIcnsFromResourceFork(_ path: String) throws -> Data {
     let rsrcPath = resourceForkPath(for: path)
     let rsrcData = try Data(contentsOf: URL(fileURLWithPath: rsrcPath))

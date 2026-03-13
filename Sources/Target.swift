@@ -1,3 +1,6 @@
+// macOS stores custom icons differently depending on the target type.
+// This module detects the target type and resolves the path where icon data lives.
+
 import Foundation
 
 enum TargetType: String {
@@ -6,6 +9,9 @@ enum TargetType: String {
     case volume
 }
 
+// Folder icons use a hidden file named "Icon\r" (with a literal carriage return, 0x0D).
+// This is a legacy convention from Classic Mac OS that persists in modern macOS.
+// Volume mount points use a different convention: .VolumeIcon.icns at the root.
 private let folderIconFile = "Icon\r"
 private let volumeIconFile = ".VolumeIcon.icns"
 

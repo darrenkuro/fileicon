@@ -5,7 +5,7 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License"></a>
   <img src="https://img.shields.io/badge/platform-macOS-lightgrey.svg" alt="Platform">
-  <img src="https://img.shields.io/badge/swift-5.10+-orange.svg" alt="Swift">
+  <img src="https://img.shields.io/badge/Objective--C-clang-orange.svg" alt="Objective-C">
 </p>
 
 <blockquote align="center">
@@ -14,30 +14,55 @@
 
 ## About
 
-A native Swift CLI for setting, getting, removing, and testing custom icons on macOS files and folders. Built as a learning exercise in Swift CLI development and Nix flake packaging.
+A native CLI for setting, getting, removing, and testing custom icons on macOS files and folders. Uses `NSWorkspace` and `AppKit` APIs directly.
 
-Inspired by [mklement0/fileicon](https://github.com/mklement0/fileicon), a 732-line bash script that shells out to `osascript` for Cocoa API access. This reimplementation uses native `NSWorkspace` and `AppKit` directly, with [Swift Argument Parser](https://github.com/apple/swift-argument-parser) for CLI handling — resulting in ~250 lines of Swift across 5 files.
+Inspired by [mklement0/fileicon](https://github.com/mklement0/fileicon).
+
+## Why Objective-C?
+
+This project intentionally uses Objective-C instead of Swift. Here's why:
+
+| Concern | Swift + SPM | Objective-C |
+|---------|-------------|-------------|
+| **Dependencies** | Requires swift-argument-parser or manual parsing | None — single file |
+| **Build** | `swift build` (SPM resolution) | `clang -framework AppKit` |
+| **Compiler stability** | Swift versions change rapidly; SPM packages may require newer Swift | clang is stable across macOS versions |
+| **Nix packaging** | nixpkgs Swift often lags behind; version conflicts with SPM deps | nixpkgs clang works reliably |
+| **API access** | Same Cocoa APIs via bridging | Direct Cocoa API access |
+
+**The practical issue:** Swift Package Manager dependencies (like ArgumentParser) often require specific Swift versions. When your package manager (Nix, Homebrew, etc.) ships an older Swift, you get version conflicts. Objective-C sidesteps this entirely — clang has been stable for over a decade.
+
+For a small CLI tool that just needs to call `NSWorkspace.setIcon`, the Swift tooling overhead isn't worth it.
 
 ## Install
-
-### Nix (flake)
-
-```bash
-# Run directly
-nix run github:darrenkuro/fileicon -- set ~/Desktop/folder icon.png
-
-# Or add to your flake inputs
-inputs.fileicon.url = "github:darrenkuro/fileicon";
-# Then use: fileicon.packages.aarch64-darwin.default
-```
 
 ### Build from source
 
 ```bash
 git clone https://github.com/darrenkuro/fileicon.git
 cd fileicon
-swift build -c release
-# Binary at .build/release/fileicon
+make
+# Binary at ./fileicon
+```
+
+### Install system-wide
+
+```bash
+make install              # Installs to /usr/local/bin
+make install PREFIX=~/.local  # Or custom prefix
+```
+
+### Nix
+
+```nix
+# In your derivation or home-manager config
+stdenv.mkDerivation {
+  pname = "fileicon";
+  src = fetchFromGitHub { owner = "darrenkuro"; repo = "fileicon"; /* ... */ };
+  buildInputs = [ darwin.apple_sdk.frameworks.AppKit ];
+  buildPhase = "make";
+  installPhase = "make install PREFIX=$out";
+}
 ```
 
 ## Usage
